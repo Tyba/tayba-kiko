@@ -46,7 +46,7 @@ header{background:#0d0d0d;color:#fff;padding:22px 16px 18px;text-align:center}
   <div class="co">شركة طيبة الدولية</div>
   <div class="cos">لاستيراد مستحضرات التجميل</div>
   <div class="br">KIKO<small>MILANO</small></div>
-  <div style="font-size:10px;color:#666;margin-top:6px">v4</div>
+  <div style="font-size:10px;color:#666;margin-top:6px">v9</div>
 </header>
 <div class="offers" aria-label="العروض">
   <div>روج دبل انلمتد: كل 24 قطعة <b>قطعة مجانا</b></div>
@@ -110,6 +110,8 @@ tr.gift td{color:#2e7d32;font-weight:600}
 .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:14px}
 .acts a,.acts button{display:flex;align-items:center;justify-content:center;text-align:center;border-radius:12px;padding:12px;min-height:48px;font-weight:800;text-decoration:none;border:0;font-size:16px}
 .wa{background:#1fa855;color:#fff}
+.wa.big{grid-column:1/-1;font-size:18px;min-height:56px}
+.wa:disabled{opacity:.6}
 .dk{background:#141414;color:#fff}
 .lt{background:#f1ece6;color:#141414}
 .note{font-size:13px;color:var(--mut);margin-top:8px}
@@ -141,7 +143,7 @@ tr.gift td{color:#2e7d32;font-weight:600}
   <div class="tt"><span id="cnt">0 قطعة</span><b id="sum">0 د.ل</b></div>
   <div style="display:flex;gap:8px">
     <button class="ghost" id="histBtn">فواتيري</button>
-    <button class="go" id="review" disabled>مراجعة الطلب</button>
+    <button class="go" id="review" disabled>تأكيد</button>
   </div>
 </div>
 <div class="ov hide" id="ov"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -186,6 +188,8 @@ var key = (pid, code) => pid + "|" + code;
 
 // ===== State =====
 var state = {cart:{}, form:{name:"",phone:"",city:"",notes:""}, cat:"all", q:""};
+var IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+var PENDING_WIN = null;
 var store = {
   get(){ try { return JSON.parse(localStorage.getItem("tayba_invoices")||"[]"); } catch(e){ return []; } },
   put(a){ try { localStorage.setItem("tayba_invoices", JSON.stringify(a.slice(0,50))); return true; } catch(e){ return false; } }
@@ -263,7 +267,7 @@ function tableHTML(ls, gs){
 function review(){
   var ls = lines(), gs = gifts(ls), s = ls.reduce((a,l)=>a+l.total,0), n = ls.reduce((a,l)=>a+l.qty,0);
   var F = state.form;
-  open(`<h2>مراجعة الطلب <button class="x" data-close aria-label="إغلاق">×</button></h2>
+  open(`<h2>تأكيد <button class="x" data-close aria-label="إغلاق">×</button></h2>
   <div class="f">
     <label>اسم الزبون / المحل *<input id="fName" value="${esc(F.name)}" autocomplete="name"></label>
     <label>رقم الهاتف *<input id="fPhone" value="${esc(F.phone)}" inputmode="tel" autocomplete="tel"></label>
@@ -306,13 +310,12 @@ function showInvoice(v){
     <div class="tot"><span>المجموع (${v.qty} قطعة)</span><b>${fmt(v.total)}</b></div>
   </div>
   <div class="acts">
-    <button class="wa hide" id="sharePdf">إرسال الفاتورة PDF عبر واتساب</button>
-    <button class="dk hide" id="dlPdf">تحميل الفاتورة PDF</button>
-    <a class="wa" id="waText" href="${wa}" target="_blank" rel="noopener">إرسال الفاتورة كنص عبر واتساب</a>
+    <button class="wa big" id="sharePdf" disabled>جاري تجهيز الفاتورة PDF…</button>
+    <a class="lt" id="waText" href="${wa}" target="_blank" rel="noopener">إرسال كنص عبر واتساب</a>
     <button class="lt" id="copy">نسخ الفاتورة</button>
     <button class="lt" id="newOrder">طلب جديد</button>
   </div>
-  <div class="pdfst" id="pdfst">جاري تجهيز ملف PDF…</div>
+  <div class="pdfst" id="pdfst">اضغط الزر الأخضر، واختار <b>واتساب</b>، وابعت الفاتورة لشركة طيبة.</div>
   <div class="note">الفاتورة محفوظة في «فواتيري» على هذا الجهاز.</div>`);
   preparePdf(v);
   $("copy").onclick = async () => { try { await navigator.clipboard.writeText(invText(v)); toast("تم نسخ الفاتورة"); } catch(e){ toast("تعذّر النسخ"); } };
@@ -325,8 +328,9 @@ async function buildPdf(v){
   <div class="cust"><div><span>الزبون: </span>${esc(v.cust.name)}</div><div><span>الهاتف: </span>${esc(v.cust.phone)}</div>${v.cust.city?`<div><span>العنوان: </span>${esc(v.cust.city)}</div>`:''}${v.cust.notes?`<div><span>ملاحظات: </span>${esc(v.cust.notes)}</div>`:''}</div>
   ${tableHTML(v.lines, v.gifts)}<div class="tot"><span>المجموع (${v.qty} قطعة)</span><b>${fmt(v.total)}</b></div>
   <div style="text-align:center;color:#b8945a;margin-top:18px;font-size:13px">KIKO MILANO – شركة طيبة الدولية لاستيراد مستحضرات التجميل</div></div>`;
-  try { await document.fonts.ready; } catch(e){}
+  try { await Promise.race([document.fonts.ready, new Promise(function(r){ setTimeout(r, 1500); })]); } catch(e){}
   var canvas = await window.html2canvas(box, {scale:2, backgroundColor:"#ffffff"});
+  window.LAST_PREVIEW = canvas.toDataURL("image/jpeg", 0.85);
   var {jsPDF} = window.jspdf;
   var doc = new jsPDF({unit:"pt", format:"a4"});
   var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
@@ -342,33 +346,47 @@ async function buildPdf(v){
   return doc.output("blob");
 }
 async function preparePdf(v){
-  var st = $("pdfst");
+  var btn = $("sharePdf");
   var blob;
   try {
     if (!window.html2canvas || !window.jspdf) throw new Error("lib");
-    blob = await buildPdf(v);
-  } catch(e) { if (st) st.textContent = "تعذّر تجهيز ملف PDF، استعمل الإرسال كنص"; return; }
-  if (!$("pdfst")) return;
-  var fname = `فاتورة-${v.no}.pdf`;
-  var file = new File([blob], fname, {type:"application/pdf"});
-  var inFrame = false;
-  var shown = false;
-  if (!inFrame && navigator.canShare && navigator.canShare({files:[file]})) {
-    $("sharePdf").classList.remove("hide"); shown = true;
-    $("sharePdf").onclick = async () => {
-      try { await navigator.share({files:[file], title:"فاتورة طلب شراء " + v.no, text:"فاتورة طلب شراء – " + v.cust.name}); }
-      catch(e){ if (e.name !== "AbortError") toast("تعذّر الإرسال، جرّب التحميل"); }
-    };
+    blob = await Promise.race([buildPdf(v), new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("timeout")); }, 25000); })]);
+  } catch(e) {
+    if (btn) { btn.textContent = "تعذّر تجهيز PDF – افتح الرابط في Safari أو استعمل الإرسال كنص"; }
+    window.__err && window.__err("PDF " + e);
+    return;
   }
-  if (!inFrame) {
-    $("dlPdf").classList.remove("hide"); shown = true;
-    $("dlPdf").onclick = () => {
-      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname;
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 60000);
-      toast("تم تحميل الفاتورة PDF");
-    };
+  if (!$("sharePdf")) return;
+  // show the real PDF page as preview
+  var inv = document.querySelector("#sheet .inv");
+  if (inv && window.LAST_PREVIEW) {
+    inv.innerHTML = '<div style="font-size:13px;color:#7a6f64;margin-bottom:6px;text-align:center">معاينة الفاتورة PDF</div><img alt="معاينة الفاتورة" style="display:block;width:100%;border:1px solid #e8dfd4;border-radius:8px" src="' + window.LAST_PREVIEW + '">';
   }
-  if ($("pdfst")) $("pdfst").textContent = shown ? "" : "ملف PDF غير متاح في هذه النافذة – استعمل الإرسال كنص";
+  var fname = "فاتورة-" + v.no + ".pdf";
+  var file = null;
+  try { file = new File([blob], fname, {type:"application/pdf"}); } catch(e) {}
+  var canShare = false;
+  try { canShare = !!(file && navigator.share && navigator.canShare && navigator.canShare({files:[file]})); } catch(e) {}
+  btn.disabled = false;
+  btn.textContent = "حفظ الفاتورة PDF وإرسالها على الواتساب";
+  var st = $("pdfst");
+  if (st) st.innerHTML = canShare
+    ? "اضغط الزر الأخضر، وتطلعلك قائمة: اختار <b>واتساب</b> وابعتها لشركة طيبة، أو <b>حفظ في الملفات</b>."
+    : "اضغط الزر الأخضر فتنحفظ الفاتورة PDF في التنزيلات، وبعدها ابعتها على <b>واتساب</b> من الملفات.";
+  function download(){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a"); a.href = url; a.download = fname; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 120000);
+    toast("تم حفظ الفاتورة PDF");
+  }
+  btn.onclick = function(){
+    if (canShare) {
+      navigator.share({files:[file]}).catch(function(e){
+        if (e && e.name !== "AbortError") { window.__err && window.__err("share " + e); download(); }
+      });
+    } else { download(); }
+  };
 }
 function history(){
   var a = store.get();
