@@ -47,7 +47,7 @@ header{background:#0d0d0d;color:#fff;padding:22px 16px 18px;text-align:center}
   <div class="co">شركة طيبة الدولية</div>
   <div class="cos">لاستيراد مستحضرات التجميل</div>
   <div class="br">KIKO<small>MILANO</small></div>
-  <div style="font-size:10px;color:#666;margin-top:6px">c1</div>
+  <div style="font-size:10px;color:#666;margin-top:6px">c2</div>
 </header>
 <div class="contact"><a href="tel:+218911753375">للتواصل: <b dir="ltr">091 175 33 75</b></a></div>
 </div>
@@ -98,6 +98,14 @@ main{max-width:1100px;margin:0 auto;padding:14px 12px}
 .f label{display:flex;flex-direction:column;font-size:14px;font-weight:600;gap:4px}
 .f input,.f textarea{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;background:#fff}
 .f .full{grid-column:1/-1}
+.dlv{margin:0 0 12px}.dlvt{font-size:14px;font-weight:600;margin-bottom:6px}
+.dlvb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dlvb button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:16px}
+.dlvb button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.locbtn{margin-top:10px;width:100%;min-height:50px;border-radius:12px;border:0;background:#1a56c4;color:#fff;font-weight:800;font-size:16px}
+.locst{font-size:14px;color:var(--mut);margin-top:6px;text-align:center}
+.step2.ready{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(31,168,85,.6)}50%{box-shadow:0 0 0 8px rgba(31,168,85,0)}}
 .err{color:var(--rose);font-size:14px;margin:4px 0 8px}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{background:#141414;color:#fff;font-weight:700;padding:8px 6px;text-align:start}
@@ -187,7 +195,7 @@ var fmt = n => n.toLocaleString("en-US") + " د.ل";
 var key = (pid, code) => pid + "|" + code;
 
 // ===== State =====
-var state = {cart:{}, form:{name:"",phone:"",city:"",notes:""}, cat:"all", q:""};
+var state = {cart:{}, form:{name:"",phone:"",city:"",notes:"",delivery:"",loc:null}, cat:"all", q:""};
 var IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 var PENDING_WIN = null;
 var store = {
@@ -257,6 +265,18 @@ function open(html){ $("sheet").innerHTML = html; $("ov").classList.remove("hide
 function close(){ $("ov").classList.add("hide"); document.body.style.overflow=""; }
 function toast(m){ var t=$("toast"); t.textContent=m; t.classList.remove("hide"); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.add("hide"),2200); }
 
+function mapUrl(loc){ return loc ? "https://maps.google.com/?q=" + loc.lat.toFixed(6) + "," + loc.lng.toFixed(6) : ""; }
+function custHTML(v, pdf){
+  var c = v.cust, h = `<div class="cust"><div><span>الزبون: </span>${esc(c.name)}</div><div><span>الهاتف: </span>${esc(c.phone)}</div>`;
+  h += `<div><span>الاستلام: </span>${c.delivery === "delivery" ? "توصيل" : "استلام من المحل"}</div>`;
+  if (c.delivery === "delivery" && c.loc) {
+    var u = mapUrl(c.loc);
+    h += pdf ? `<div id="pdfLoc" style="grid-column:1/-1"><span>📍 موقع التوصيل: </span><b style="color:#1a56c4;direction:ltr;unicode-bidi:isolate">${esc(u.replace("https://",""))}</b></div>`
+             : `<div style="grid-column:1/-1"><span>📍 موقع التوصيل: </span><a href="${u}" target="_blank" rel="noopener" style="color:#1a56c4;font-weight:700">فتح على الخريطة</a></div>`;
+  }
+  if (c.notes) h += `<div style="grid-column:1/-1"><span>ملاحظات: </span>${esc(c.notes)}</div>`;
+  return h + `</div>`;
+}
 function tableHTML(ls, gs){
   var h = `<table><thead><tr><th>الصنف</th><th class="n">الكمية</th><th class="n">السعر</th><th class="n">المجموع</th></tr></thead><tbody>`;
   for (var l of ls) h += `<tr><td>${esc(l.name)}${l.code?` – رقم ${esc(l.code)}`:''}</td><td class="n">${l.qty}</td><td class="n">${l.price}</td><td class="n">${l.total.toLocaleString("en-US")}</td></tr>`;
@@ -269,12 +289,18 @@ function review(){
   var F = state.form;
   open(`<h2>تأكيد <button class="x" data-close aria-label="إغلاق">×</button></h2>
   <div class="f">
-    <label>اسم الزبون / المحل *<input id="fName" value="${esc(F.name)}" autocomplete="name"></label>
+    <label>الاسم *<input id="fName" value="${esc(F.name)}" autocomplete="name"></label>
     <label>رقم الهاتف *<input id="fPhone" value="${esc(F.phone)}" inputmode="tel" autocomplete="tel"></label>
-    <label>المدينة / العنوان<input id="fCity" value="${esc(F.city)}"></label>
-    <label>ملاحظات<input id="fNotes" value="${esc(F.notes)}"></label>
   </div>
-  <div class="err hide" id="ferr">اكتب الاسم ورقم الهاتف قبل حفظ الفاتورة</div>
+  <div class="dlv"><div class="dlvt">طريقة الاستلام *</div>
+    <div class="dlvb"><button type="button" data-dlv="delivery" class="${F.delivery==='delivery'?'on':''}">🚚 توصيل</button><button type="button" data-dlv="pickup" class="${F.delivery==='pickup'?'on':''}">🏪 استلام من المحل</button></div>
+    <div id="locBox" class="${F.delivery==='delivery'?'':'hide'}">
+      <button type="button" id="getLoc" class="locbtn">📍 أرسل موقعي الحالي</button>
+      <div id="locSt" class="locst">${F.loc ? '✅ تم تحديد موقعك' : 'لازم نعرفوا موقعك باش نوصلولك الطلب'}</div>
+    </div>
+  </div>
+  <div class="f"><label class="full">ملاحظات (مثلاً: علامة قريبة من البيت)<input id="fNotes" value="${esc(F.notes)}"></label></div>
+  <div class="err hide" id="ferr"></div>
   ${tableHTML(ls, gs)}
   <div class="tot"><span>المجموع (${n} قطعة)</span><b>${fmt(s)}</b></div>
   <div class="acts"><button class="dk" id="save">حفظ الفاتورة</button><button class="lt" data-close>رجوع لتعديل الكميات</button></div>`);
@@ -291,7 +317,8 @@ function makeInvoice(){
 }
 function invText(v){
   var t = `*طلب شراء – كتالوج*\n${COMPANY}\nللتواصل: 091 175 33 75\nرقم الفاتورة: ${v.no}\nالتاريخ: ${v.date}\n\nالزبون: ${v.cust.name}\nالهاتف: ${v.cust.phone}`;
-  if (v.cust.city) t += `\nالعنوان: ${v.cust.city}`;
+  t += `\nالاستلام: ${v.cust.delivery==='delivery'?'توصيل':'استلام من المحل'}`;
+  if (v.cust.delivery==='delivery' && v.cust.loc) t += `\n📍 الموقع: ${mapUrl(v.cust.loc)}`;
   if (v.cust.notes) t += `\nملاحظات: ${v.cust.notes}`;
   t += `\n\n*الأصناف:*`;
   v.lines.forEach((l,i) => t += `\n${i+1}. ${l.name}${l.code?' رقم '+l.code:''}\n   ${l.qty} × ${l.price} = ${l.total.toLocaleString("en-US")} د.ل`);
@@ -300,24 +327,27 @@ function invText(v){
   return t;
 }
 function showInvoice(v){
-  var wa = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(invText(v));
+  var shortMsg = "مرحبا شركة طيبة 👋\nهذا طلبي رقم " + v.no + "\nالاسم: " + v.cust.name + "\nالمجموع: " + v.total.toLocaleString("en-US") + " د.ل (" + v.qty + " قطعة)\nالاستلام: " + (v.cust.delivery==="delivery"?"توصيل":"استلام من المحل") + (v.cust.delivery==="delivery"&&v.cust.loc ? "\n📍 موقعي: " + mapUrl(v.cust.loc) : "") + "\nالفاتورة PDF نبعتها توا 👇";
+  var wa = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(shortMsg);
+  window.STEP1 = false; window.PDF_READY = false;
   open(`<h2>فاتورة طلب شراء <button class="x" data-close aria-label="إغلاق">×</button></h2>
   <div class="inv">
     <div class="ih"><div class="c1">شركة طيبة الدولية<small>لاستيراد مستحضرات التجميل · <span dir="ltr">091 175 33 75</span></small></div>
     <div class="c2"><b>${esc(v.no)}</b>${esc(v.date)}</div></div>
-    <div class="cust"><div><span>الزبون: </span>${esc(v.cust.name)}</div><div><span>الهاتف: </span>${esc(v.cust.phone)}</div>${v.cust.city?`<div><span>العنوان: </span>${esc(v.cust.city)}</div>`:''}${v.cust.notes?`<div><span>ملاحظات: </span>${esc(v.cust.notes)}</div>`:''}</div>
+    ${custHTML(v,false)}
     ${tableHTML(v.lines, v.gifts)}
     <div class="tot"><span>المجموع (${v.qty} قطعة)</span><b>${fmt(v.total)}</b></div>
   </div>
   <div class="acts">
-    <a class="wa big" id="waText" href="${wa}" target="_blank" rel="noopener">إرسال الطلب على الواتساب</a>
-    <button class="dk" id="sharePdf" disabled>جاري تجهيز الفاتورة PDF…</button>
+    <a class="wa big" id="waText" href="${wa}" target="_blank" rel="noopener">١. افتح محادثة شركة طيبة على الواتساب</a>
+    <button class="wa big step2" id="sharePdf" disabled>٢. أرسل الفاتورة PDF</button>
     <button class="lt" id="copy">نسخ الفاتورة</button>
     <button class="lt" id="newOrder">طلب جديد</button>
   </div>
-  <div class="pdfst" id="pdfst">اضغط الزر الأخضر فتنفتح محادثة واتساب مع شركة طيبة والطلب مكتوب، واضغط إرسال.</div>
+  <div class="pdfst" id="pdfst"><b>خطوتين:</b> ١) اضغط الزر الأول فتنفتح محادثة مع شركة طيبة، واضغط إرسال وارجع هنا. ٢) اضغط «أرسل الفاتورة PDF»، واختار <b>واتساب</b> ثم محادثة شركة طيبة (تلقاها أول وحدة فوق).</div>
   <div class="note">الفاتورة محفوظة في «فواتيري» على هذا الجهاز.</div>`);
   preparePdf(v);
+  $("waText").addEventListener("click", function(){ window.STEP1 = true; setTimeout(enableStep2, 600); });
   $("copy").onclick = async () => { try { await navigator.clipboard.writeText(invText(v)); toast("تم نسخ الفاتورة"); } catch(e){ toast("تعذّر النسخ"); } };
   $("newOrder").onclick = () => { state.cart = {}; renderList(); updateBar(); close(); window.scrollTo(0,0); };
 }
@@ -325,7 +355,7 @@ function showInvoice(v){
 async function buildPdf(v){
   var box = $("pdfbox");
   box.innerHTML = `<div class="inv"><div class="ih"><div class="c1">شركة طيبة الدولية<small>لاستيراد مستحضرات التجميل · <span dir="ltr">091 175 33 75</span></small></div><div class="c2"><b>فاتورة طلب شراء</b>رقم: ${esc(v.no)}<br>${esc(v.date)}</div></div>
-  <div class="cust"><div><span>الزبون: </span>${esc(v.cust.name)}</div><div><span>الهاتف: </span>${esc(v.cust.phone)}</div>${v.cust.city?`<div><span>العنوان: </span>${esc(v.cust.city)}</div>`:''}${v.cust.notes?`<div><span>ملاحظات: </span>${esc(v.cust.notes)}</div>`:''}</div>
+  ${custHTML(v,true)}
   ${tableHTML(v.lines, v.gifts)}<div class="tot"><span>المجموع (${v.qty} قطعة)</span><b>${fmt(v.total)}</b></div>
   <div style="text-align:center;color:#b8945a;margin-top:18px;font-size:13px">KIKO MILANO – شركة طيبة الدولية لاستيراد مستحضرات التجميل</div></div>`;
   try { await Promise.race([document.fonts.ready, new Promise(function(r){ setTimeout(r, 1500); })]); } catch(e){}
@@ -342,6 +372,15 @@ async function buildPdf(v){
     if (i) doc.addPage();
     doc.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, W, h * W / canvas.width);
   }
+  try {
+    var le = document.getElementById("pdfLoc");
+    if (le && v.cust.loc) {
+      var br = box.getBoundingClientRect(), r = le.getBoundingClientRect(), sc = W / br.width;
+      var y = (r.top - br.top) * sc, pageH = H;
+      var pg = Math.floor(y / pageH); doc.setPage(pg + 1);
+      doc.link((r.left - br.left) * sc, y - pg * pageH, r.width * sc, r.height * sc, {url: mapUrl(v.cust.loc)});
+    }
+  } catch(e) {}
   box.innerHTML = "";
   return doc.output("blob");
 }
@@ -367,10 +406,8 @@ async function preparePdf(v){
   try { file = new File([blob], fname, {type:"application/pdf"}); } catch(e) {}
   var canShare = false;
   try { canShare = !!(file && navigator.share && navigator.canShare && navigator.canShare({files:[file]})); } catch(e) {}
-  btn.disabled = false;
-  btn.textContent = "حفظ الفاتورة PDF";
-  var st = $("pdfst");
-  if (st) st.innerHTML = "اضغط الزر الأخضر فتنفتح محادثة واتساب مع شركة طيبة والطلب مكتوب، واضغط إرسال. ولو تبي تبعت الفاتورة كملف، احفظها PDF وابعتها في نفس المحادثة.";
+  window.PDF_READY = true;
+  enableStep2();
   function download(){
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a"); a.href = url; a.download = fname; a.rel = "noopener";
@@ -385,6 +422,11 @@ async function preparePdf(v){
       });
     } else { download(); }
   };
+}
+function enableStep2(){
+  var b = $("sharePdf"); if (!b) return;
+  if (window.PDF_READY && window.STEP1) { b.disabled = false; b.classList.add("ready"); b.textContent = "٢. أرسل الفاتورة PDF"; }
+  else if (window.PDF_READY) { b.disabled = true; b.textContent = "٢. أرسل الفاتورة PDF (بعد الخطوة ١)"; }
 }
 function history(){
   var a = store.get();
@@ -422,9 +464,34 @@ $("sheet").addEventListener("input", e => {
   var m = {fName:"name", fPhone:"phone", fCity:"city", fNotes:"notes"}[e.target.id];
   if (m) { state.form[m] = e.target.value; }
 });
+function ferr(m){ var el=$("ferr"); if(el){ el.textContent=m; el.classList.remove("hide"); el.scrollIntoView({block:"center"}); } }
+function getLocation(){
+  var st=$("locSt"), b=$("getLoc");
+  if (!navigator.geolocation) { st.textContent="جهازك ما يدعمش تحديد الموقع"; return; }
+  st.textContent="جاري تحديد موقعك… اضغط «سماح» لو سألك"; b.disabled=true;
+  navigator.geolocation.getCurrentPosition(function(pos){
+    state.form.loc={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:Math.round(pos.coords.accuracy||0)};
+    st.innerHTML='✅ تم تحديد موقعك <a href="'+mapUrl(state.form.loc)+'" target="_blank" rel="noopener" style="color:#1a56c4">(عرض على الخريطة)</a>';
+    b.disabled=false; b.textContent="📍 تحديث الموقع"; var er=$("ferr"); if(er) er.classList.add("hide");
+  }, function(err){
+    b.disabled=false;
+    if (err && err.code===1) st.innerHTML="❌ رفضت مشاركة الموقع. فعّله من: الإعدادات ← الخصوصية والأمان ← خدمات الموقع ← Safari ← «أثناء الاستخدام»، وبعدين اضغط الزر مرة ثانية.";
+    else st.textContent="❌ ما قدرناش نحددوا موقعك، تأكد إن الموقع (GPS) مفعّل وجرّب مرة ثانية.";
+  }, {enableHighAccuracy:true, timeout:20000, maximumAge:0});
+}
 $("sheet").addEventListener("click", e => {
+  var dl = e.target.closest ? e.target.closest("button[data-dlv]") : null;
+  if (dl) {
+    state.form.delivery = dl.getAttribute("data-dlv");
+    document.querySelectorAll("#sheet button[data-dlv]").forEach(function(x){ x.classList.toggle("on", x===dl); });
+    $("locBox").classList.toggle("hide", state.form.delivery!=="delivery");
+    return;
+  }
+  if (e.target.id === "getLoc") { getLocation(); return; }
   if (e.target.id === "save") {
-    if (!state.form.name.trim() || !state.form.phone.trim()) { $("ferr").classList.remove("hide"); return; }
+    if (!state.form.name.trim() || !state.form.phone.trim()) { ferr("اكتب الاسم ورقم الهاتف قبل حفظ الفاتورة"); return; }
+    if (!state.form.delivery) { ferr("اختار طريقة الاستلام: توصيل أو استلام من المحل"); return; }
+    if (state.form.delivery==="delivery" && !state.form.loc) { ferr("اضغط «أرسل موقعي الحالي» باش نعرفوا وين نوصلولك"); return; }
     var v = makeInvoice();
     var a = store.get(); a.unshift(v); store.put(a);
     showInvoice(v);
