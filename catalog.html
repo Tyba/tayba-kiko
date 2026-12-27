@@ -47,7 +47,7 @@ header{background:#0d0d0d;color:#fff;padding:22px 16px 18px;text-align:center}
   <div class="co">شركة طيبة الدولية</div>
   <div class="cos">لاستيراد مستحضرات التجميل</div>
   <div class="br">KIKO<small>MILANO</small></div>
-  <div style="font-size:10px;color:#666;margin-top:6px">c3</div>
+  <div style="font-size:10px;color:#666;margin-top:6px">c5</div>
 </header>
 <div class="contact"><a href="tel:+218911753375">للتواصل: <b dir="ltr">091 175 33 75</b></a></div>
 </div>
@@ -328,7 +328,7 @@ function invText(v){
   return t;
 }
 function showInvoice(v){
-  var shortMsg = "مرحبا شركة طيبة 👋\nطلبي رقم " + v.no + "\nالاسم: " + v.cust.name + "\nالمجموع: " + v.total.toLocaleString("en-US") + " د.ل (" + v.qty + " قطعة)\nالاستلام: " + (v.cust.delivery==="delivery"?"توصيل":"استلام من المحل") + (v.cust.delivery==="delivery"&&v.cust.loc ? "\n📍 موقعي: " + mapUrl(v.cust.loc) : "") + "\n📎 مرفق فاتورة الطلب PDF";
+  var shortMsg = waMsg(v);
   var wa = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(shortMsg);
   window.STEP1 = false; window.PDF_READY = false;
   open(`<h2>فاتورة طلب شراء <button class="x" data-close aria-label="إغلاق">×</button></h2>
@@ -341,14 +341,14 @@ function showInvoice(v){
   </div>
   <div class="acts">
     <button class="wa big" id="sharePdf" disabled>جاري تجهيز الفاتورة PDF…</button>
-    <a class="wa big step2 off" id="waText" href="${wa}" target="_blank" rel="noopener">٢. إرسال الفاتورة على الواتساب</a>
+    <a class="wa big step2 off" id="waText" href="${wa}" target="_blank" rel="noopener">٢. إرسال الطلب على الواتساب</a>
     <button class="lt" id="copy">نسخ الفاتورة</button>
     <button class="lt" id="newOrder">طلب جديد</button>
   </div>
-  <div class="pdfst" id="pdfst"><b>١)</b> اضغط «حفظ الفاتورة PDF» واختار <b>«حفظ في الملفات»</b>.<br><b>٢)</b> اضغط «إرسال الفاتورة على الواتساب» فتنفتح محادثة شركة طيبة، اضغط <b>📎 أو +</b> ← <b>مستند</b> ← اختار الفاتورة وابعتها.</div>
+  <div class="pdfst" id="pdfst"><b>١)</b> اضغط الزر الأول، وتطلعلك قائمة: اختار <b>واتساب</b> ثم <b>شركة طيبة</b> وابعت الفاتورة PDF.<br><b>٢)</b> اضغط «إرسال الطلب على الواتساب» فتنفتح محادثة شركة طيبة والطلب مكتوب كامل، واضغط <b>إرسال</b>.<br><span style="font-size:12px">لو ما لقيتش شركة طيبة في القائمة، اضغط الزر الثاني أول، وبعدين ارجع ابعت الفاتورة PDF من الزر الأول، فتلقى المحادثة فوق.</span></div>
   <div class="note">الفاتورة محفوظة في «فواتيري» على هذا الجهاز.</div>`);
   preparePdf(v);
-  $("waText").addEventListener("click", function(e){ if (!window.STEP1) { e.preventDefault(); toast("احفظ الفاتورة PDF أول"); } });
+  $("waText").addEventListener("click", function(e){ if (!window.STEP1) { e.preventDefault(); toast("ابعت الفاتورة PDF من الزر الأول أول"); } });
   $("copy").onclick = async () => { try { await navigator.clipboard.writeText(invText(v)); toast("تم نسخ الفاتورة"); } catch(e){ toast("تعذّر النسخ"); } };
   $("newOrder").onclick = () => { state.cart = {}; renderList(); updateBar(); close(); window.scrollTo(0,0); };
 }
@@ -417,17 +417,36 @@ async function preparePdf(v){
     toast("تم حفظ الفاتورة PDF");
   }
   btn.onclick = function(){
-    if (canShare && IS_IOS) {
+    if (canShare) {
       navigator.share({files:[file]}).then(function(){ window.STEP1 = true; enableStep2(); }).catch(function(e){
-        if (e && e.name !== "AbortError") { window.__err && window.__err("share " + e); download(); window.STEP1 = true; enableStep2(); }
+        window.STEP1 = true; enableStep2();
+        if (e && e.name !== "AbortError") { window.__err && window.__err("share " + e); download(); }
       });
     } else { download(); window.STEP1 = true; enableStep2(); }
   };
 }
 
+function waMsg(v){
+  var c = v.cust, L = [];
+  L.push("مرحبا شركة طيبة 👋");
+  L.push("*طلب رقم:* " + v.no);
+  L.push("*الاسم:* " + c.name);
+  L.push("*الهاتف:* " + c.phone);
+  L.push("*الاستلام:* " + (c.delivery === "delivery" ? "توصيل" : "استلام من المحل"));
+  if (c.delivery === "delivery" && c.loc) L.push("📍 *الموقع:* " + mapUrl(c.loc));
+  if (c.notes) L.push("*ملاحظات:* " + c.notes);
+  L.push("━━━━━━━━━━");
+  v.lines.forEach(function(l, i){
+    L.push((i+1) + ". " + l.name + (l.code ? " – رقم " + l.code : ""));
+    L.push("    الكمية: " + l.qty + " × " + l.price + " = " + l.total.toLocaleString("en-US") + " د.ل");
+  });
+  L.push("━━━━━━━━━━");
+  L.push("*المجموع: " + v.total.toLocaleString("en-US") + " د.ل* (" + v.qty + " قطعة)");
+  return L.join("\n");
+}
 function enableStep2(){
   var b = $("sharePdf"), w = $("waText"); if (!b || !w) return;
-  if (window.PDF_READY) { b.disabled = false; b.textContent = window.STEP1 ? "✅ تم حفظ الفاتورة PDF (حفظ مرة ثانية)" : "١. حفظ الفاتورة PDF"; }
+  if (window.PDF_READY) { b.disabled = false; b.textContent = window.STEP1 ? "✅ إرسال الفاتورة PDF مرة ثانية" : "١. حفظ الفاتورة PDF وإرسالها على الواتساب"; }
   if (window.STEP1) { w.classList.remove("off"); w.classList.add("ready"); }
 }
 function history(){
